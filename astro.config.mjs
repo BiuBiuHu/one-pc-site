@@ -31,7 +31,10 @@ export default defineConfig({
   markdown: {
     shikiConfig: {
       theme: "github-dark",
-      wrap: true
+      wrap: true,
+      // PlantUML is not a Shiki language; alias so <pre data-language="plantuml"> is kept
+      // instead of falling back to plaintext (which would hide blocks from the renderer).
+      langAlias: { plantuml: "plaintext" }
     }
   }
 });
