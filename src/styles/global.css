@@ -749,9 +749,10 @@ a.series-chip:hover { color: var(--brand-hover); border-color: var(--brand); tex
 .prose img.zoomable { cursor: zoom-in; }
 .prose hr { border: 0; border-top: 1px solid var(--border); margin: 2em 0; }
 
-/* ---------- Mermaid 图 ---------- */
+/* ---------- Mermaid / PlantUML 图 ---------- */
 .mermaid-wrap { margin: 1.5em 0; text-align: center; overflow-x: auto; }
-.mermaid-wrap svg { max-width: 100%; height: auto; }
+.mermaid-wrap svg,
+.mermaid-wrap img { max-width: 100%; height: auto; }
 
 /* ---------- 正文图 / mermaid 点击放大 ---------- */
 .zoom-lightbox {

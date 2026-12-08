@@ -159,6 +159,7 @@ const seriesUi = isEn
 
 <script>
   import mermaid from "mermaid";
+  import { encodePlantUml, isCompletePlantUml, PLANTUML_SVG_BASE } from "../lib/plantuml-encode.js";
 
   // 窄屏默认收起目录，先把标题和正文推到首屏
   const tocPanel = document.querySelector(".toc-panel");
@@ -166,7 +167,7 @@ const seriesUi = isEn
     tocPanel.open = false;
   }
 
-  // 正文图 / mermaid 共用轻量 lightbox：暗色遮罩、居中放大，点遮罩 / Esc / 关闭按钮退出
+  // 正文图 / mermaid / plantuml 共用轻量 lightbox：暗色遮罩、居中放大，点遮罩 / Esc / 关闭按钮退出
   let activeLightbox = null;
 
   function closeLightbox() {
@@ -239,32 +240,71 @@ const seriesUi = isEn
     });
   });
 
+  function preText(pre) {
+    const codeEl = pre.querySelector("code");
+    return (codeEl ? codeEl.textContent : pre.textContent) || "";
+  }
+
+  function mountDiagram(pre, svgMarkup, extraClass) {
+    const wrap = document.createElement("div");
+    wrap.className = extraClass ? "mermaid-wrap " + extraClass : "mermaid-wrap";
+    wrap.innerHTML = svgMarkup;
+    const svg = wrap.querySelector("svg");
+    if (!svg) throw new Error("no svg");
+    if (extraClass === "plantuml-wrap") {
+      svg.style.width = "auto";
+      svg.style.maxWidth = "100%";
+      svg.style.height = "auto";
+    }
+    svg.style.cursor = "zoom-in";
+    svg.addEventListener("click", () => openLightbox(svg.cloneNode(true)));
+    pre.replaceWith(wrap);
+  }
+
   // mermaid 代码块渲染：把 <pre data-language="mermaid"> 替换成 SVG 图（本地打包，不依赖 CDN）
   const blocks = document.querySelectorAll('pre[data-language="mermaid"]');
   if (blocks.length) {
     mermaid.initialize({ startOnLoad: false, theme: "default" });
     let i = 0;
     blocks.forEach((pre) => {
-      const codeEl = pre.querySelector("code");
-      const code = codeEl ? codeEl.textContent : pre.textContent;
+      const code = preText(pre);
       mermaid
         .render("mermaid-" + i++, code)
         .then((r) => {
-          const wrap = document.createElement("div");
-          wrap.className = "mermaid-wrap";
-          wrap.innerHTML = r.svg;
-          pre.replaceWith(wrap);
-          const svg = wrap.querySelector("svg");
-          if (svg) {
-            svg.style.cursor = "zoom-in";
-            svg.addEventListener("click", () => openLightbox(svg.cloneNode(true)));
-          }
+          mountDiagram(pre, r.svg);
         })
         .catch((e) => {
           console.error("mermaid render failed:", e);
         });
     });
   }
+
+  // plantuml：完整图（含 @startuml/@enduml）编码后向公共服务器取 SVG；失败或片段仍保留代码块
+  function collectPlantUmlBlocks() {
+    const tagged = document.querySelectorAll('pre[data-language="plantuml"], pre[data-language="puml"]');
+    if (tagged.length) return [...tagged];
+    // Shiki 不认识 plantuml 时会把 data-language 写成 plaintext
+    return [...document.querySelectorAll('pre[data-language="plaintext"]')].filter((pre) =>
+      isCompletePlantUml(preText(pre))
+    );
+  }
+
+  collectPlantUmlBlocks().forEach((pre) => {
+    const code = preText(pre);
+    if (!isCompletePlantUml(code)) return;
+    encodePlantUml(code)
+      .then((encoded) => fetch(`${PLANTUML_SVG_BASE}/${encoded}`))
+      .then(async (res) => {
+        const svgText = await res.text();
+        if (!res.ok || !svgText.includes("<svg")) {
+          throw new Error("HTTP " + res.status);
+        }
+        mountDiagram(pre, svgText, "plantuml-wrap");
+      })
+      .catch((e) => {
+        console.error("plantuml render failed:", e);
+      });
+  });
 
   // 复制链接按钮
   document.querySelectorAll(".copy-btn").forEach((btn) => {
