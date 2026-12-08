@@ -108,7 +108,7 @@ export const SERIES_CURRICULUM = {
     {
       id: "engineering-practice",
       title: { zh: "工程协作", en: "Engineering Practice" },
-      orders: [5]
+      orders: [5, 13]
     },
     {
       id: "consistency",
