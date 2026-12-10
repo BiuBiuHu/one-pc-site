@@ -91,7 +91,7 @@ export const SERIES_CURRICULUM = {
     {
       id: "tools-protocols",
       title: { zh: "工具、协议与生产化", en: "Tools, Protocols & Production" },
-      orders: [11, 12, 13, 14, 15, 16]
+      orders: [11, 12, 13, 14, 15, 16, 19]
     },
     {
       id: "multi-agent",
@@ -285,7 +285,8 @@ const ZH_ARTICLE = [
   "第十五篇",
   "第十六篇",
   "第十七篇",
-  "第十八篇"
+  "第十八篇",
+  "第十九篇"
 ];
 
 /** UI label for a column slot. Empty when the series is not a curriculum. Never mutates titles. */
