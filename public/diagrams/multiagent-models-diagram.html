@@ -1,0 +1,572 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>多 Agent 协作 · 6 种架构模型图</title>
+<style>
+  /* pragma: allowlist secret */
+  html {
+    --bg:#0f1524; --panel:#171f33; --panel2:#1c2740; --line:#2c3a5c;
+    --txt:#e6ecf7; --muted:#93a4c4; --accent:#4aa8ff;
+    --c-sup:#ff7a7a; --c-han:#ffb454; --c-pip:#59e0a5; --c-par:#7a9bff;
+    --c-chat:#c7a2ff; --c-bb:#ff7ad1;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--txt);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    line-height:1.6; padding:0 0 60px;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:0 24px}
+  header{
+    padding:34px 0 22px;border-bottom:1px solid var(--line);margin-bottom:8px;
+  }
+  header h1{font-size:26px;font-weight:800;letter-spacing:.3px}
+  header h1 span{color:var(--accent)}
+  header .sub{color:var(--muted);margin-top:6px;font-size:14px}
+  header .sub b{color:var(--txt);font-weight:600}
+
+  /* ===== nav tabs ===== */
+  nav{
+    display:flex;gap:8px;flex-wrap:wrap;margin:22px 0 6px;
+  }
+  nav button{
+    background:var(--panel);color:var(--muted);border:1px solid var(--line);
+    border-radius:9px;padding:9px 14px;cursor:pointer;font-size:13px;font-weight:600;
+    transition:.15s;display:flex;align-items:center;gap:7px;font-family:inherit;
+  }
+  nav button .dot{width:10px;height:10px;border-radius:50%;flex:none;border:2px solid rgba(255,255,255,.35)}
+  nav button:hover{color:var(--txt);border-color:var(--accent)}
+  nav button.active{color:#fff;background:var(--panel2);border-color:var(--accent)}
+  nav button.active b{color:var(--accent)}
+
+  /* ===== panes ===== */
+  section.pane{display:none;animation:fade .25s ease}
+  section.pane.active{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+  .pane-head{margin:20px 0 4px}
+  .pane-head h2{font-size:20px;font-weight:800;display:flex;align-items:center;gap:10px}
+  .pane-head h2 .badge{font-size:12px;font-weight:700;padding:2px 9px;border-radius:20px;border:1px solid currentColor}
+  .pane-head .one{color:var(--muted);font-size:14px;margin-top:6px;max-width:900px}
+
+  .diagram{
+    background:var(--panel);border:1px solid var(--line);border-radius:14px;
+    padding:18px;margin:16px 0;overflow:auto;
+  }
+  svg text{font-family:"Segoe UI","PingFang SC",sans-serif}
+  .legend{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:12px;margin-top:10px}
+  .legend span{display:flex;align-items:center;gap:6px}
+
+  .grid2{display:grid;grid-template-columns:1.2fr .85fr;gap:16px;margin-top:16px}
+  @media(max-width:860px){.grid2{grid-template-columns:1fr}}
+
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+  .card h3{font-size:14px;font-weight:800;margin-bottom:8px;color:var(--accent);letter-spacing:.4px}
+  .card ul{list-style:none}
+  .card li{font-size:13px;color:var(--muted);padding:4px 0 4px 16px;position:relative}
+  .card li::before{content:"";position:absolute;left:0;top:12px;width:7px;height:7px;border-radius:50%;background:var(--c-theme,var(--accent))}
+  .card li b{color:var(--txt)}
+  .card code{background:#0b1120;border:1px solid var(--line);padding:1px 6px;border-radius:5px;font-size:11.5px;color:#9fd0ff;font-family:"SF Mono",Consolas,monospace}
+  .card .k{color:#ffd28a}
+
+  .callout{background:var(--panel2);border-left:3px solid var(--c-theme,var(--accent));border-radius:0 9px 9px 0;padding:10px 14px;margin-top:14px;font-size:13px;color:var(--muted)}
+  .callout b{color:var(--txt)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>多 Agent 协作 · <span>6 种架构模型</span></h1>
+  <div class="sub">
+    每种模型一张图，说明 <b>Agent 之间如何分工、如何通信、谁来决定下一步</b>，
+    并标注 <b>真实框架里对应的类 / 机制</b>（来自 <code style="color:#9fd0ff">courses/personal-agent-research/multiagent/</code> 的源码级调研）。
+  </div>
+</header>
+
+<nav id="nav"></nav>
+
+<!-- ============================================================ M1 -->
+<section class="pane" data-m="m1">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:var(--c-sup)">M1 · Supervisor</span> 主管-分派（主从式）</h2>
+    <div class="one">一个主管 / 主 Agent 拆解任务，派给多个专业子 Agent；子 Agent 独立干完，把结果交回主管汇总。子 Agent 之间「不见面」，全靠主管调度 —— 这是你已在 <b>personal-agent</b> 里实现的形态。</div>
+  </div>
+
+  <div class="diagram">
+  <svg viewBox="0 0 860 360" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-sup" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#ff8b8b"/>
+      </marker>
+      <marker id="arr-sup-r" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M0,0 L10,5 L0,10 z" fill="#ffd28a"/>
+      </marker>
+    </defs>
+    <text x="430" y="28" text-anchor="middle" fill="#ff8b8b" font-size="13" font-weight="700">任务拆解 → 派发 → 汇总</text>
+
+    <!-- supervisor -->
+    <rect x="300" y="50" width="260" height="60" rx="12" fill="#2a2036" stroke="#ff7a7a" stroke-width="2"/>
+    <text x="430" y="74" text-anchor="middle" fill="#ffb1b1" font-size="14" font-weight="800">👑 Supervisor / 主 Agent</text>
+    <text x="430" y="94" text-anchor="middle" fill="#b088b0" font-size="12">Planner → Dispatcher → Aggregator</text>
+
+    <!-- workers -->
+    <rect x="60"  y="220" width="180" height="54" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <rect x="340" y="220" width="180" height="54" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <rect x="620" y="220" width="180" height="54" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <text x="150" y="244" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ Coding Agent</text>
+    <text x="150" y="262" text-anchor="middle" fill="#7d97c4" font-size="11">独立工具池/权限</text>
+    <text x="430" y="244" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ Research Agent</text>
+    <text x="430" y="262" text-anchor="middle" fill="#7d97c4" font-size="11">独立上下文</text>
+    <text x="710" y="244" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ Review Agent</text>
+    <text x="710" y="262" text-anchor="middle" fill="#7d97c4" font-size="11">独立 System Prompt</text>
+
+    <!-- delegate edges -->
+    <path d="M360,110 C250,150 180,180 150,215" fill="none" stroke="#ff8b8b" stroke-width="2" marker-end="url(#arr-sup)"/>
+    <path d="M430,110 L430,215" fill="none" stroke="#ff8b8b" stroke-width="2" marker-end="url(#arr-sup)"/>
+    <path d="M500,110 C610,150 680,180 710,215" fill="none" stroke="#ff8b8b" stroke-width="2" marker-end="url(#arr-sup)"/>
+    <text x="120" y="160" fill="#ff8b8b" font-size="11">delegate</text>
+
+    <!-- result edges -->
+    <path d="M150,232 C120,190 260,150 380,118" fill="none" stroke="#ffd28a" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-sup-r)"/>
+    <path d="M710,232 C740,190 600,150 480,118" fill="none" stroke="#ffd28a" stroke-width="2" stroke-dasharray="5,3" marker-end="url(#arr-sup-r)"/>
+    <text x="700" y="150" fill="#ffd28a" font-size="11">result ↺</text>
+  </svg>
+  <div class="legend">
+    <span><b style="color:#ff8b8b">——</b> 派发 / 调用（主管 → 子）</span>
+    <span><b style="color:#ffd28a">- - -</b> 结果回传（子 → 主管）</span>
+    <span><b style="color:#7a9bff">□</b> 子 Agent（独立上下文/工具池/权限）</span>
+  </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="--c-theme:var(--c-sup)">
+      <h3>协作机理</h3>
+      <ul>
+        <li>主管拆任务为多个 <b>Task/SubTask</b>，决定派给哪个子 Agent、串行还是并行。</li>
+        <li>子 Agent 是<b>独立实例</b>：每个有自己的 System Prompt、messages、工具池、权限 —— 互相隔离。</li>
+        <li>主管把子 Agent 的调用<b>封装成工具调用</b>，主循环对「调子 Agent」和「调普通工具」无差别。</li>
+        <li>谁决定下一步 = <b>主管</b>（代码路径或 LLM 路由）；子 Agent 永远听令、不直接对话。</li>
+      </ul>
+    </div>
+    <div class="card" style="--c-theme:var(--c-sup)">
+      <h3>真实框架对照</h3>
+      <ul>
+        <li><b>CrewAI</b>：hierarchical → <code>Crew._create_manager_agent()</code> + <code>DelegateWorkTool</code></li>
+        <li><b>Mastra</b>：子 Agent 变成 <code>agent-&lt;key&gt;</code> 工具（supervisor 模式）</li>
+        <li><b>DeerFlow</b>：lead 经 <code>task</code> tool spawn <code>SubagentExecutor</code></li>
+        <li><b>OpenAI SDK</b>：<code>Agent.as_tool()</code> 主管嵌套</li>
+        <li><b>AutoGen Magentic-One</b>：<code>MagenticOneGroupChat</code> orchestrator 式用例</li>
+        <li><b>CAMEL Workforce</b>：协调者拆分任务 → 派给 worker 池（也是 M1）</li>
+        <li><b>你已实现</b>：<code>src/agent/orchestrator.ts</code>（Planner/Dispatcher/Aggregator）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="--c-theme:var(--c-sup)"><b>本质</b>：M1 = 「一个大脑 + 多个手脚」。子 Agent 之间不直接通信，隔离最干净，但主管是单点（瓶颈/跑偏点）。适合复杂但清晰可分、子任务相对独立的场景。</div>
+</section>
+
+<!-- ============================================================ M2 -->
+<section class="pane" data-m="m2">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:var(--c-han)">M2 · Handoff</span> 移交-路由（对话整体移交）</h2>
+    <div class="one">当前 Agent 把<strong>整段对话</strong>交给下一个 Agent，同一时刻只有一个是「活跃」的。适合按意图/能力路由到不同的专家（triage → 销售 → 退款）。</div>
+  </div>
+
+  <div class="diagram">
+  <svg viewBox="0 0 860 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arr-han" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffc46e"/></marker></defs>
+    <text x="430" y="26" text-anchor="middle" fill="#ffb454" font-size="13" font-weight="700">活跃 Agent 沿链移交，一次只有一个在说话</text>
+
+    <rect x="40"  y="110" width="150" height="58" rx="10" fill="#2b2236" stroke="#ffb454" stroke-width="2"/>
+    <rect x="310" y="110" width="150" height="58" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <rect x="600" y="110" width="150" height="58" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <text x="115" y="134" text-anchor="middle" fill="#ffd6a0" font-size="13" font-weight="800">◉ Triage</text>
+    <text x="115" y="152" text-anchor="middle" fill="#a488a8" font-size="11">入场分诊</text>
+    <text x="385" y="134" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ Sales 销售</text>
+    <text x="385" y="152" text-anchor="middle" fill="#7d97c4" font-size="11">处理购买</text>
+    <text x="675" y="134" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ Refund 退款</text>
+    <text x="675" y="152" text-anchor="middle" fill="#7d97c4" font-size="11">处理售后</text>
+
+    <path d="M195,139 L305,139" fill="none" stroke="#ffc46e" stroke-width="2.4" marker-end="url(#arr-han)"/>
+    <text x="250" y="128" text-anchor="middle" fill="#ffc46e" font-size="11" font-weight="700">transfer_to_Sales</text>
+    <path d="M465,139 L595,139" fill="none" stroke="#ffc46e" stroke-width="2.4" marker-end="url(#arr-han)"/>
+    <text x="530" y="128" text-anchor="middle" fill="#ffc46e" font-size="11" font-weight="700">transfer_to_Refund</text>
+    <path d="M675,176 C675,240 360,250 130,178" fill="none" stroke="#ffc46e" stroke-width="2.2" stroke-dasharray="6,3" marker-end="url(#arr-han)"/>
+    <text x="400" y="236" text-anchor="middle" fill="#ffc46e" font-size="11" font-weight="700">transfer_back_to_Triage ↺</text>
+  </svg>
+  <div class="legend">
+    <span><b style="color:#ffc46e">──</b> 活跃移交（整段对话转走）</span>
+    <span><b style="color:#ffd6a0">◉</b> 当前活跃 Agent</span>
+    <span><b style="color:#7a9bff">□</b> 待移交的专家</span>
+  </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="--c-theme:var(--c-han)">
+      <h3>协作机理</h3>
+      <ul>
+        <li>每个 Agent 带一组 <code>transfer_to_*</code> 函数（本质是工具）；LLM 判断何时该把<b>整段对话</b>移交。</li>
+        <li>移交 = 返回「下一个 Agent」；运行时把 <b>active_agent</b> 换成它，对话历史继续传给下一位。</li>
+        <li>状态可带 <b>context_variables</b> 共享，但旧 Agent 退出，新 Agent 成为唯一活跃者。</li>
+        <li>谁决定下一步 = <b>当前 LLM</b> 的 tool_call；路由是涌现式的，不是代码写死。</li>
+      </ul>
+    </div>
+    <div class="card" style="--c-theme:var(--c-han)">
+      <h3>真实框架对照</h3>
+      <ul>
+        <li><b>OpenAI Swarm</b>：<code>transfer_to_*</code> 函数返回 Agent，<code>Swarm.run()</code> 换 <code>active_agent</code></li>
+        <li><b>OpenAI Agent SDK</b>：<code>Handoff</code> + <code>NextStepHandoff</code>，LT 工具名 <code>transfer_to_&lt;agent&gt;</code></li>
+        <li><b>AutoGen Swarm</b>：handoff 驱动（import <code>HandoffMessage</code>）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="--c-theme:var(--c-han)"><b>本质</b>：M2 = 「接力赛」。没有主管、没有并行，靠每个 Agent 判断何时把「话筒」传给下一个。最轻（只比单 Agent 多一个切换），但不适合需要并行/分工汇集的复杂任务。</div>
+</section>
+
+<!-- ============================================================ M3 -->
+<section class="pane" data-m="m3">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:var(--c-pip)">M3 · Pipeline / SOP</span> 流水线（固定工序链）</h2>
+    <div class="one">任务按固定的标准作业流程（SOP）在角色间依次传递：上一步的输出是下一步的输入。像一条「流水线」，角色各司其职。</div>
+  </div>
+
+  <div class="diagram">
+  <svg viewBox="0 0 860 220" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arr-pip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#59e0a5"/></marker></defs>
+    <text x="430" y="24" text-anchor="middle" fill="#59e0a5" font-size="13" font-weight="700">需求沿工序链向后传递，上一步产物 = 下一步输入</text>
+
+    <rect x="30"  y="100" width="120" height="54" rx="10" fill="#1f2b36" stroke="#59e0a5" stroke-width="1.6"/>
+    <rect x="225" y="100" width="120" height="54" rx="10" fill="#1f2b36" stroke="#59e0a5" stroke-width="1.6"/>
+    <rect x="420" y="100" width="120" height="54" rx="10" fill="#1f2b36" stroke="#59e0a5" stroke-width="1.6"/>
+    <rect x="615" y="100" width="120" height="54" rx="10" fill="#1f2b36" stroke="#59e0a5" stroke-width="1.6"/>
+    <rect x="730" y="100" width="110" height="54" rx="10" fill="#14253613" stroke="#59e0a5" stroke-width="1.6" opacity=".9"/>
+    <text x="90"  y="124" text-anchor="middle" fill="#9fe8c4" font-size="13" font-weight="700">PM 产品</text>
+    <text x="285" y="124" text-anchor="middle" fill="#9fe8c4" font-size="13" font-weight="700">Arch 架构</text>
+    <text x="480" y="124" text-anchor="middle" fill="#9fe8c4" font-size="13" font-weight="700">Eng 开发</text>
+    <text x="675" y="124" text-anchor="middle" fill="#9fe8c4" font-size="13" font-weight="700">QA 测试</text>
+    <text x="785" y="124" text-anchor="middle" fill="#9fe8c4" font-size="13" font-weight="700">发布</text>
+    <text x="90"  y="142" text-anchor="middle" fill="#6fae8f" font-size="11">需求文档</text>
+    <text x="285" y="142" text-anchor="middle" fill="#6fae8f" font-size="11">技术方案</text>
+    <text x="480" y="142" text-anchor="middle" fill="#6fae8f" font-size="11">代码</text>
+    <text x="675" y="142" text-anchor="middle" fill="#6fae8f" font-size="11">测试报告</text>
+
+    <path d="M152,127 L223,127" fill="none" stroke="#59e0a5" stroke-width="2.4" marker-end="url(#arr-pip)"/>
+    <path d="M347,127 L418,127" fill="none" stroke="#59e0a5" stroke-width="2.4" marker-end="url(#arr-pip)"/>
+    <path d="M542,127 L613,127" fill="none" stroke="#59e0a5" stroke-width="2.4" marker-end="url(#arr-pip)"/>
+    <path d="M737,127 L780,127" fill="none" stroke="#59e0a5" stroke-width="2.4" marker-end="url(#arr-pip)"/>
+    <text x="75" y="70" fill="#8fd8b2" font-size="11" font-weight="700">需求输入 →</text>
+  </svg>
+  <div class="legend"><span><b style="color:#59e0a5">──</b> 固定工序顺序（上一步输出 = 下一步输入）</span></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="--c-theme:var(--c-pip)">
+      <h3>协作机理</h3>
+      <ul>
+        <li>角色链是<b>预定义、固定顺序</b>的；角色不商量，只处理交给自己的那一环。</li>
+        <li>「通信」= <b>数据流动</b>：每个角色订阅「上一步的产物类型」，把结果交给下一步。</li>
+        <li>MetaGPT 里靠 <code>Role._watch(ActionType)</code>，消息带 <code>cause_by</code>（谁产生了它）来匹配。</li>
+        <li>谁决定下一步 = <b>工序本身</b>（SOP）——代码/配置写死，不是 LLM 自由选。</li>
+      </ul>
+    </div>
+    <div class="card" style="--c-theme:var(--c-pip)">
+      <h3>真实框架对照</h3>
+      <ul>
+        <li><b>MetaGPT</b>：<code>Code = SOP(Team)</code>；<code>_watch([ActionType])</code> + <code>Message.cause_by</code></li>
+        <li><b>CrewAI sequential</b>：<code>Process.sequential</code> + <code>Task.context</code> 链</li>
+        <li><b>Prefect</b>：<code>@flow</code>/<code>@task</code> 的 DAG 数据流（<code>wait_for</code>）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="--c-theme:var(--c-pip)"><b>本质</b>：M3 = 「组装线」。可预测、易复现（软件公司模拟就是靠它），但一旦某个中间结果不适合下一步，就会卡死。适合高度标准化的流程。</div>
+</section>
+
+<!-- ============================================================ M4 -->
+<section class="pane" data-m="m4">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:var(--c-par)">M4 · Parallel-DAG</span> 并行-有向无环图</h2>
+    <div class="one">把任务拆成多个<b>无依赖分支并发执行</b>，再在汇聚点合并结果。比流水线灵活：不是一串，而是一棵带分支/汇聚的图，通常带共享状态合并规则。</div>
+  </div>
+
+  <div class="diagram">
+  <svg viewBox="0 0 860 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <marker id="arr-par" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#7a9bff"/></marker>
+      <marker id="arr-m4red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff9b9b"/></marker>
+    </defs>
+    <text x="430" y="26" text-anchor="middle" fill="#7a9bff" font-size="13" font-weight="700">入口 → 并行扇出 N 个任务 → 汇聚合并（共享状态用 reducer）</text>
+
+    <rect x="330" y="70" width="200" height="50" rx="10" fill="#1a2438" stroke="#9fc0ff" stroke-width="2"/>
+    <text x="430" y="92" text-anchor="middle" fill="#cfe0ff" font-size="13" font-weight="800">◉ 入口 Planner</text>
+    <text x="430" y="108" text-anchor="middle" fill="#7d97c4" font-size="11">拆 DAG + 拓扑</text>
+
+    <rect x="40"  y="180" width="170" height="52" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <rect x="345" y="180" width="170" height="52" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <rect x="650" y="180" width="170" height="52" rx="10" fill="#1c2b3d" stroke="#7a9bff" stroke-width="1.6"/>
+    <text x="125" y="204" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ 任务 A</text>
+    <text x="430" y="204" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ 任务 B</text>
+    <text x="735" y="204" text-anchor="middle" fill="#bcd2ff" font-size="13" font-weight="700">◯ 任务 C</text>
+    <text x="125" y="222" text-anchor="middle" fill="#7d97c4" font-size="11">并发</text>
+    <text x="430" y="222" text-anchor="middle" fill="#7d97c4" font-size="11">并发</text>
+    <text x="735" y="222" text-anchor="middle" fill="#7d97c4" font-size="11">并发</text>
+
+    <path d="M390,120 L150,176" fill="none" stroke="#9fc0ff" stroke-width="2.4" marker-end="url(#arr-par)"/>
+    <path d="M430,120 L430,176" fill="none" stroke="#9fc0ff" stroke-width="2.4" marker-end="url(#arr-par)"/>
+    <path d="M470,120 L710,176" fill="none" stroke="#9fc0ff" stroke-width="2.4" marker-end="url(#arr-par)"/>
+
+    <!-- 汇聚在底部 -->
+    <path d="M150,234 C150,270 300,270 430,270" fill="none" stroke="#ff9b9b" stroke-width="2.4"/>
+    <path d="M430,234 L430,270" fill="none" stroke="#ff9b9b" stroke-width="2.4"/>
+    <path d="M710,234 C710,270 560,270 430,270" fill="none" stroke="#ff9b9b" stroke-width="2.4" marker-end="url(#arr-m4red)"/>
+    <rect x="330" y="250" width="200" height="42" rx="10" fill="#2a2036" stroke="#ff9b9b" stroke-width="2"/>
+    <text x="430" y="268" text-anchor="middle" fill="#ffb1b1" font-size="12" font-weight="700">◉ 汇聚 + reducer 合并</text>
+    <text x="430" y="284" text-anchor="middle" fill="#b088b0" font-size="10.5">写共享字段不覆盖</text>
+  </svg>
+  <div class="legend">
+    <span><b style="color:#9fc0ff">──</b> 并行扇出</span>
+    <span><b style="color:#ff9b9b">──</b> 汇聚合并</span>
+    <span><b style="color:#ffd28a">◉</b> 关键：并行写共享字段的合并规则（Reducer）</span>
+  </div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="--c-theme:var(--c-par)">
+      <h3>协作机理</h3>
+      <ul>
+        <li><b>图上调度</b>：无依赖的节点并发跑（拓扑排序），依赖到齐才进入下一节点。</li>
+        <li><b>共享 State</b>：多个并行节点可能写同一个字段 → 需要<b>合并规则（reducer）</b>，否则后写覆盖先写、丢数据。</li>
+        <li>支持 conditional edge、循环、激活组（fan-in/loops）。</li>
+        <li>谁决定下一步 = <b>图结构</b>（确定性），通常叠加 LLM 填内容。</li>
+      </ul>
+    </div>
+    <div class="card" style="--c-theme:var(--c-par)">
+      <h3>真实框架对照</h3>
+      <ul>
+        <li><b>LangGraph</b>：<code>Send</code> 扇出 + <code>Reducer</code> 合并 + <code>Checkpointer</code></li>
+        <li><b>AutoGen</b>：<code>DiGraphBuilder</code> → <code>GraphFlow</code>（fan-out/join）</li>
+        <li><b>CAMEL Workforce</b>：协调者拆 DAG → 共享 <code>TaskChannel</code></li>
+        <li><b>Semantic Kernel</b>：<code>ProcessBuilder</code> → <code>KernelProcess</code> DAG</li>
+        <li><b>Mastra</b>：<code>Workflow</code>/<code>Step</code> 的 <code>.parallel()</code></li>
+        <li><b>Prefect</b>：<code>@flow</code>/<code>@task</code> DAG（<code>ProcessPoolTaskRunner</code>/<code>Dask</code>/<code>Ray</code> runner 并行）</li>
+        <li><b>Temporal · 底座</b>：<code>execute_child_workflow</code> 并行子 workflow（它给上面的并行提供「持久可恢复」底座）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="--c-theme:var(--c-par)"><b>本质</b>：M4 = 「分叉再汇合」。能真正并行提升吞吐，但**并行写共享结果**是最难的（reducer/join）。这就是你总览里「LangGraph 的 reducer + checkpointer」最值得抄的原因。</div>
+</section>
+
+<!-- ============================================================ M5 -->
+<section class="pane" data-m="m5">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:var(--c-chat)">M5 · GroupChat</span> 对话式群聊</h2>
+    <div class="one">多个 Agent 进同一个「聊天室」，共享一段对话历史；由<b>选人策略</b>决定每轮谁发言、<b>终止策略</b>决定何时停。像一群人围着桌子讨论。</div>
+  </div>
+
+  <div class="diagram">
+  <svg viewBox="0 0 860 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arr-chat" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#c7a2ff"/></marker></defs>
+    <text x="430" y="26" text-anchor="middle" fill="#c7a2ff" font-size="13" font-weight="700">所有人读写同一段 ChatHistory，策略选谁发言</text>
+
+    <!-- shared history -->
+    <rect x="270" y="90" width="320" height="150" rx="14" fill="#241c33" stroke="#c7a2ff" stroke-width="2"/>
+    <text x="430" y="112" text-anchor="middle" fill="#e2d1ff" font-size="13" font-weight="800">💬 共享 ChatRoom / ChatHistory</text>
+    <text x="430" y="134" text-anchor="middle" fill="#a488c8" font-size="11">selection strategy → 谁发言</text>
+    <text x="430" y="150" text-anchor="middle" fill="#a488c8" font-size="11">termination strategy → 何时停</text>
+    <rect x="300" y="170" width="260" height="40" rx="8" fill="#0b1120" stroke="#4a3a66" stroke-width="1.2"/>
+    <text x="430" y="190" text-anchor="middle" fill="#8f7bb0" font-size="11">消息广播给所有参与者</text>
+    <text x="430" y="206" text-anchor="middle" fill="#6f5c8f" font-size="10">（一次一个活跃 Agent 发言）</text>
+
+    <!-- agents around -->
+    <circle cx="140" cy="120" r="26" fill="#1f2b3d" stroke="#bca0ff" stroke-width="2"/>
+    <text x="140" y="113" text-anchor="middle" fill="#e2d1ff" font-size="11" font-weight="700">Alpha</text>
+    <text x="140" y="127" text-anchor="middle" fill="#a488c8" font-size="9">◯</text>
+    <circle cx="430" cy="60" r="26" fill="#241c33" stroke="#bca0ff" stroke-width="2"/>
+    <text x="430" y="53" text-anchor="middle" fill="#e2d1ff" font-size="11" font-weight="700">Beta</text>
+    <text x="430" y="67" text-anchor="middle" fill="#a488c8" font-size="9">◯</text>
+    <circle cx="720" cy="120" r="26" fill="#1f2b3d" stroke="#bca0ff" stroke-width="2"/>
+    <text x="720" y="113" text-anchor="middle" fill="#e2d1ff" font-size="11" font-weight="700">Gamma</text>
+    <text x="720" y="127" text-anchor="middle" fill="#a488c8" font-size="9">◯</text>
+
+    <line x1="400" y1="155" x2="165" y2="128" stroke="#c7a2ff" stroke-width="2" marker-end="url(#arr-chat)"/>
+    <line x1="430" y1="155" x2="430" y2="88" stroke="#c7a2ff" stroke-width="2" marker-end="url(#arr-chat)"/>
+    <line x1="460" y1="155" x2="700" y2="128" stroke="#c7a2ff" stroke-width="2" marker-end="url(#arr-chat)"/>
+  </svg>
+  <div class="legend"><span><b style="color:#c7a2ff">⇄ / ─</b> 所有 Agent 读写共享 ChatHistory（一次一发言）</span></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="--c-theme:var(--c-chat)">
+      <h3>协作机理</h3>
+      <ul>
+        <li>没有主管：Agent 之间不直接调对象，都往<b>共享聊天气泡</b>里发言、读别人的声音。</li>
+        <li><b>选人策略</b>决定下一位发言人：round-robin（轮流）、或 LLM 选（<code>select_speaker</code>）。</li>
+        <li><b>终止策略</b>决定停止（最大轮次、目标达成）。</li>
+        <li>特例 <b>CAMEL RolePlaying</b> = 只有 2 个 Agent 的群聊（user ↔ assistant 严格交替）。</li>
+      </ul>
+    </div>
+    <div class="card" style="--c-theme:var(--c-chat)">
+      <h3>真实框架对照</h3>
+      <ul>
+        <li><b>AutoGen</b>：<code>BaseGroupChatManager</code> + <code>SelectorGroupChat</code>/<code>RoundRobinGroupChat</code></li>
+        <li><b>Semantic Kernel</b>：<code>AgentGroupChat</code> + <code>SelectionStrategy</code>/<code>TerminationStrategy</code></li>
+        <li><b>CAMEL</b>：<code>RolePlaying</code> 双 Agent 回合循环</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="--c-theme:var(--c-chat)"><b>本质</b>：M5 = 「圆桌讨论」。最适合需要<b>多视角辩论/评审/头脑风暴</b>。但顺序发言、无主管把关，容易拉偏/低效；LLM 选人的群聊每轮多一次模型调用。</div>
+</section>
+
+<!-- ============================================================ M6 -->
+<section class="pane" data-m="m6">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:var(--c-bb)">M6 · Blackboard / Shared-State</span> 共享黑板 / 消息总线</h2>
+    <div class="one">多个对等 Agent 读写一块<b>共享状态 / 消息总线</b>，彼此松散协作、不直接点名。适合发布订阅式协作、以及多 Agent <b>仿真</b>（观察群体交互）。</div>
+  </div>
+
+  <div class="diagram">
+  <svg viewBox="0 0 860 300" width="100%" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="arr-bb" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#ff7ad1"/></marker></defs>
+    <text x="430" y="26" text-anchor="middle" fill="#ff7ad1" font-size="13" font-weight="700">共享黑板上 publish / subscribe，Agent 订阅感兴趣的消息</text>
+
+    <rect x="250" y="90" width="360" height="140" rx="14" fill="#331c2c" stroke="#ff7ad1" stroke-width="2"/>
+    <text x="430" y="112" text-anchor="middle" fill="#ffc2e8" font-size="13" font-weight="800">▦ 共享黑板 / Environment / Message Bus</text>
+    <text x="430" y="134" text-anchor="middle" fill="#d08ab8" font-size="11">publish / subscribe · 按 topic 或 receiver 路由</text>
+    <text x="430" y="150" text-anchor="middle" fill="#d08ab8" font-size="11">消息：cause_by / send_to / role</text>
+    <rect x="280" y="168" width="300" height="42" rx="8" fill="#0b1120" stroke="#7a4a66" stroke-width="1.2"/>
+    <text x="430" y="186" text-anchor="middle" fill="#c08ab0" font-size="11">所有 Agent 的私有 msg_buffer（订阅命中才进记忆）</text>
+    <text x="430" y="201" text-anchor="middle" fill="#8f6a80" font-size="10">group(小组) vs free(全局) 通信由规则切换</text>
+
+    <circle cx="120" cy="120" r="28" fill="#1f2b3d" stroke="#ff9adc" stroke-width="2"/>
+    <text x="120" y="114" text-anchor="middle" fill="#ffc2e8" font-size="11" font-weight="700">Agent 1</text>
+    <text x="120" y="128" text-anchor="middle" fill="#c08ab0" font-size="9">订阅 A 类型</text>
+    <line x1="148" y1="120" x2="270" y2="140" stroke="#ff7ad1" stroke-width="2" marker-end="url(#arr-bb)"/>
+
+    <circle cx="430" cy="252" r="28" fill="#1f2b3d" stroke="#ff9adc" stroke-width="2"/>
+    <text x="430" y="246" text-anchor="middle" fill="#ffc2e8" font-size="11" font-weight="700">Agent 2</text>
+    <line x1="430" y1="224" x2="430" y2="255" stroke="#ff7ad1" stroke-width="2" marker-end="url(#arr-bb)"/>
+
+    <circle cx="740" cy="120" r="28" fill="#1f2b3d" stroke="#ff9adc" stroke-width="2"/>
+    <text x="740" y="114" text-anchor="middle" fill="#ffc2e8" font-size="11" font-weight="700">Agent 3</text>
+    <line x1="712" y1="120" x2="590" y2="140" stroke="#ff7ad1" stroke-width="2" marker-end="url(#arr-bb)"/>
+  </svg>
+  <div class="legend"><span><b style="color:#ff7ad1">⇄</b> 发布 / 订阅（不直接点名，靠订阅匹配）</span><span><b style="color:#ffc2e8">▦</b> 共享状态 / 消息总线</span></div>
+  </div>
+
+  <div class="grid2">
+    <div class="card" style="--c-theme:var(--c-bb)">
+      <h3>协作机理</h3>
+      <ul>
+        <li>Agent 把消息<b>发布</b>到共享总线；感兴趣者<b>订阅</b>并按条件（类型/发送者/小组）接收。</li>
+        <li>通信 = 消息投递；每个 Agent 有自己的收件箱（msg_buffer），订阅命中才进记忆。</li>
+        <li>常配合 <b>小组 vs 全局</b>通信策略：小组成员只互见，讨论完回到全局。</li>
+        <li>谁决定下一步 = 通常 <b>环境/规则</b>（如轮次、可见性规则），无中心主管。</li>
+      </ul>
+    </div>
+    <div class="card" style="--c-theme:var(--c-bb)">
+      <h3>真实框架对照</h3>
+      <ul>
+        <li><b>MetaGPT</b>：<code>Environment.publish_message</code> + 每 Role 的 <code>msg_buffer</code></li>
+        <li><b>AgentVerse</b>：<code>SimulationRule</code>（order/visibility/updater），group/free 切换</li>
+        <li><b>AutoGen</b>：topic pub/sub（agent 按 topic 订阅，<code>group_topic_*</code>）</li>
+      </ul>
+    </div>
+  </div>
+  <div class="callout" style="--c-theme:var(--c-bb)"><b>本质</b>：M6 = 「公告栏」。解耦最彻底（加新 Agent 无需改别人），适合开放/仿真场景；但无中心拿手、易「没人管」、且一致性难保证。这也正是你问的「邮箱式异步通信」的直接映照。</div>
+</section>
+
+<!-- ============================================================ 全量归属（跨所有模型的表格） -->
+<section class="pane" data-m="all">
+  <div class="pane-head">
+    <h2><span class="badge" style="color:#9ab6ff">全览</span> 全部框架归属（12 个已源码调研）</h2>
+    <div class="one">上面 6 张图只标注了「每种模型的代表实现」，这张表把 <b>12 个已源码调研的框架</b>逐个对应到它们支持的协作模型，并标注真实的机制/类名。多数框架是「多种模型的组合」，不是只属于一格。</div>
+  </div>
+
+  <div class="diagram">
+  <table style="width:100%;border-collapse:collapse;font-size:13px;color:var(--muted)">
+    <thead>
+      <tr style="color:var(--txt)">
+        <th style="text-align:left;padding:8px;border-bottom:2px solid var(--line)">框架 / 语言</th>
+        <th style="text-align:left;padding:8px;border-bottom:2px solid var(--line)">归属模型</th>
+        <th style="text-align:left;padding:8px;border-bottom:2px solid var(--line)">关键机制（真实源码）</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">CrewAI</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ff7a7a">主管</b> · <b style="color:#59e0a5">流水线</b></td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>Crew._create_manager_agent()</code> + <code>Process.sequential/hierarchical</code></td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">AutoGen</b> / Py ⚠️已归档</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ff7a7a">主管</b>(Magentic-One) · <b style="color:#ffb454">移交</b>(Swarm) · <b style="color:#7a9bff">并行图</b>(GraphFlow) · <b style="color:#c7a2ff">群聊</b>(RoundRobin/Selector) · <b style="color:#ff7ad1">黑板</b>(topics)</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>BaseGroupChatManager</code> · <code>DiGraphBuilder</code> · topic pub/sub</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">OpenAI Swarm</b> / Py ⚠️停维护</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ffb454">移交</b></td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>transfer_to_*</code> → <code>Swarm.run()</code> 换 active_agent</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">OpenAI Agent SDK</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ff7a7a">主管</b>(as_tool) · <b style="color:#ffb454">移交</b>(Handoff)</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>Agent.as_tool()</code> · <code>NextStepHandoff</code> · guardrail/session/tracing</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">MetaGPT</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#59e0a5">流水线</b> · <b style="color:#ff7ad1">黑板</b></td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>Code = SOP(Team)</code> · <code>_watch()</code>+<code>Environment.publish_message</code></td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">DeerFlow</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ff7a7a">主管</b>(lead→subagent)</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>task</code> tool + <code>SubagentExecutor</code>（隔离事件循环）</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">Mastra</b> / TS</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ff7a7a">主管</b>(supervisor) · <b style="color:#ffb454">移交</b>(network,已弃) · <b style="color:#7a9bff">并行图</b>(Workflow)</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>agent-&lt;key&gt;</code> tool · <code>Workflow</code>/<code>Step</code> <code>.parallel()</code></td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">Prefect</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#59e0a5">流水线</b>(DAG) · <b style="color:#7a9bff">并行图</b> · 底层底座</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>@flow</code>/<code>@task</code> · <code>ThreadPool/ProcessPool/Ray</code> runner · 通用引擎（非 agent 框架）</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">Temporal</b> / Py（SDK）</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#9ab6ff">跨模型 · 底层底座</b></td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>@workflow.defn</code> · <code>execute_child_workflow</code> · signal/query/timer · 持久事件溯源（不是 agent 框架，垫在所有模型底下）</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">Semantic Kernel</b> / C#+Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#c7a2ff">群聊</b>(AgentGroupChat) · <b style="color:#7a9bff">并行图</b>(KernelProcess)</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>SelectionStrategy</code>/<code>TerminationStrategy</code> · <code>ProcessBuilder</code></td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">CAMEL</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#c7a2ff">群聊</b>(RolePlaying) · <b style="color:#ff7a7a">主管</b>(Workforce) · <b style="color:#7a9bff">并行图</b>(Workforce DAG)</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>RolePlaying.step()</code> · <code>Workforce</code> + <code>TaskChannel</code></td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">AgentVerse</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#ff7ad1">黑板</b>（仿真）</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>SimulationRule</code>（order/visibility/updater）· group/free 通信</td></tr>
+      <tr><td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#fff">LangGraph</b> / Py</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><b style="color:#7a9bff">并行图</b>（状态机图，可承载 supervisor/流水线）</td>
+          <td style="padding:8px;border-bottom:1px solid var(--line)"><code>State</code>+<code>Nodes</code>+<code>Edges</code>+<code>Checkpointer</code> · <code>Send</code>/<code>Reducer</code></td></tr>
+    </tbody>
+  </table>
+  <div class="legend">
+    <span style="color:var(--muted)">⚠️ AutoGen 已归档（→ Microsoft Agent Framework）、OpenAI Swarm 停维护、SK agent/process 为 experimental。</span>
+  </div>
+  </div>
+
+  <div class="callout" style="--c-theme:#9ab6ff"><b>说明</b>：这张图是「按协作模型归类」的<span style="color:#fff">导览</span>，不是每个框架的逐字节实现——代表机制/类名来自**前期 12 次源码调研**的结论（见 <code>courses/personal-agent-research/multiagent/*.md</code>）。时间与范围所限，<b>Microsoft Agent Framework、Pydantic AI、Claude Agent SDK、dsRAG、Schelling</b> 等未做同等深度的源码调研，特此诚实声明。</div>
+</section>
+
+</div>
+
+<script>
+  const models = [
+    {id:'m1', label:'M1 · 主管',       color:'#ff7a7a'},
+    {id:'m2', label:'M2 · 移交',       color:'#ffb454'},
+    {id:'m3', label:'M3 · 流水线',     color:'#59e0a5'},
+    {id:'m4', label:'M4 · 并行图',     color:'#7a9bff'},
+    {id:'m5', label:'M5 · 群聊',       color:'#c7a2ff'},
+    {id:'m6', label:'M6 · 黑板',       color:'#ff7ad1'},
+    {id:'all', label:'全览 · 12 框架',  color:'#9ab6ff'},
+  ];
+  const nav = document.getElementById('nav');
+  models.forEach(m=>{
+    const b=document.createElement('button');
+    b.dataset.m=m.id;
+    b.innerHTML=`<span class="dot" style="background:${m.color}"></span><b style="color:${m.color}">${m.label}</b>`;
+    b.onclick=()=>activate(m.id);
+    nav.appendChild(b);
+    });
+  function activate(id){
+    document.querySelectorAll('nav button').forEach(b=>b.classList.toggle('active', b.dataset.m===id));
+    document.querySelectorAll('section.pane').forEach(s=>s.classList.toggle('active', s.dataset.m===id));
+  }
+  activate('m1');
+</script>
+</body>
+</html>

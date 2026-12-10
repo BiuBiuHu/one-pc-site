@@ -96,7 +96,7 @@ export const SERIES_CURRICULUM = {
     {
       id: "multi-agent",
       title: { zh: "多 Agent 编排", en: "Multi-Agent Orchestration" },
-      orders: [17, 18]
+      orders: [17, 18, 20]
     }
   ],
   "full-stack-engineering": [
