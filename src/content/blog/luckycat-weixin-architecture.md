@@ -47,47 +47,55 @@ seriesOrder: 19
 ## 1. 总体架构（C4 风格组件）
 
 ```mermaid
-C4Context
-title LuckyCat 微信接入 · 系统上下文与容器
+%%{init: {"theme":"base","themeVariables":{"fontSize":"14px","fontFamily":"PingFang SC,Microsoft YaHei,sans-serif","primaryColor":"#eef2ff","primaryBorderColor":"#c7d2fe","secondaryColor":"#f8fafc","tertiaryColor":"#ecfdf5","lineColor":"#94a3b8","textColor":"#0f172a"}}}%%
+flowchart TB
+  subgraph EXT["外部系统"]
+    direction LR
+    U(["投资者<br/>手机微信 · 网页控制台"])
+    IL["微信 iLink<br/>扫码 · getupdates · send"]
+    CDN["微信 CDN<br/>加密图片"]
+    LLM["LLM API<br/>工具循环 · 识图 · 短答"]
+  end
 
-Person(user, "投资者", "手机微信 + 网页控制台")
-System_Ext(ilink, "微信 iLink", "ilinkai.weixin.qq.com\nget_bot_qrcode / getupdates / sendmessage")
-System_Ext(cdn, "微信 CDN", "novac2c.cdn.weixin.qq.com\n加密图片下载")
-System_Ext(llm, "LLM API", "外层工具循环 + flash 短答 + 识图")
+  subgraph LC["LuckyCat API 进程"]
+    direction TB
+    WEB["Web SPA<br/>设置页扫码 · 持仓 · 对话"]
+    API["FastAPI<br/>扫码 API · lifespan"]
+    CLAW["weixin_clawbot<br/>协议 · 凭据 · 入站监督 · 出站"]
+    ADV["weixin_advisor<br/>短答 · history · pending · 限频"]
+    MED["weixin_media<br/>CDN 下载 · AES 解密"]
+    OUT["outer_agent + tools<br/>与网页共用 run_outer_agent"]
+    NTF["notify.WeChatChannel<br/>日更 / 盯盘 / 测试推送"]
+    FS[("INTERNAL 落盘<br/>凭据 · 会话 · 持仓 · dedupe")]
+  end
 
-System_Boundary(lc, "LuckyCat API 进程") {
-  Container(web, "Web SPA", "React", "设置页扫码、持仓、对话")
-  Container(api, "FastAPI", "backend/app/main.py", "扫码 API + lifespan 启停入站监督器")
-  Container(claw, "weixin_clawbot", "Python", "协议、凭据、getupdates 监督器、出站 send")
-  Container(adv, "weixin_advisor", "Python", "短答、history、pending、限频")
-  Container(media, "weixin_media", "Python", "AES 解密入站图")
-  Container(outer, "outer_agent + tools", "Python", "与网页共用 run_outer_agent")
-  Container(notify, "notify.WeChatChannel", "Python", "日更/盯盘/测试推送")
-  ContainerDb(fs, "INTERNAL 落盘", "文件(+可选 PG)", "凭据·会话·持仓·dedupe")
-}
+  subgraph JOB["定时进程（独立 systemd）"]
+    direction LR
+    DLY["run-daily<br/>daily_job"]
+    WCH["watch-loop<br/>intraday_watch"]
+  end
 
-System_Boundary(jobs, "定时进程") {
-  Container(daily, "run-daily", "systemd timer", "daily_job.run_daily_all")
-  Container(watch, "watch-loop", "systemd service", "intraday_watch")
-}
+  U --> WEB
+  U -.-> IL
+  WEB --> API
+  API --> CLAW
+  CLAW <-->|长轮询 · sendmessage| IL
+  CLAW --> MED
+  MED --> CDN
+  CLAW --> ADV
+  ADV --> OUT
+  OUT --> LLM
+  OUT --> FS
+  ADV --> FS
+  CLAW --> FS
+  DLY --> NTF
+  WCH --> NTF
+  NTF --> CLAW
 
-Rel(user, web, "登录 / 扫码绑定")
-Rel(user, ilink, "扫码 + 聊天")
-Rel(web, api, "HTTPS /api/notify/weixin/*")
-Rel(api, claw, "start_login / poll / disconnect\nstart_inbound_supervisor")
-Rel(claw, ilink, "长轮询 getupdates\n扫码 / sendmessage")
-Rel(claw, media, "入站图")
-Rel(media, cdn, "下载密文")
-Rel(claw, adv, "handle_inbound -> run_weixin_advisor")
-Rel(adv, outer, "run_outer_agent(interactive)")
-Rel(outer, llm, "chat_with_tools / vision")
-Rel(outer, fs, "持仓工具读写")
-Rel(adv, fs, "wx-<owner> 会话")
-Rel(claw, fs, "凭据 + bind index")
-Rel(daily, notify, "push_sell_upgrades")
-Rel(watch, notify, "_push -> WeChatChannel")
-Rel(notify, claw, "send_alert_text")
-Rel(claw, ilink, "出站文本")
+  classDef ext fill:#f8fafc,stroke:#cbd5e1,color:#334155
+  classDef job fill:#fffbeb,stroke:#fcd34d,color:#92400e
+  class IL,CDN,LLM ext
+  class DLY,WCH job
 ```
 
 ### 组件职责（原理）
@@ -104,30 +112,35 @@ Rel(claw, ilink, "出站文本")
 ## 2. 鉴权与账号绑定
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"14px","actorBkg":"#eef2ff","actorBorder":"#c7d2fe","actorTextColor":"#0f172a","signalColor":"#64748b","noteBkgColor":"#f8fafc","noteBorderColor":"#e2e8f0"}}}%%
 sequenceDiagram
   autonumber
-  actor U as 用户
-  participant Web as SettingsView
-  participant API as FastAPI
-  participant WC as weixin_clawbot
-  participant IL as iLink
+  box LightBlue 控制台
+    actor U as 用户
+    participant Web as SettingsView
+    participant API as FastAPI
+  end
+  box FloralWhite iLink 边界
+    participant WC as weixin_clawbot
+    participant IL as iLink
+  end
 
-  U->>Web: 已登录正式账号(非 guest)
-  Web->>API: POST /api/notify/weixin/login/start
-  API->>WC: assert_weixin_owner_allowed(owner)
+  U->>Web: 已登录正式账号
+  Web->>API: POST /notify/weixin/login/start
+  API->>WC: assert_weixin_owner_allowed
   WC->>IL: get_bot_qrcode
-  IL-->>WC: qrcode + qrcode_img_content
+  IL-->>WC: qrcode + img
   WC-->>Web: session_id + qrcode_url
   loop 长轮询
     Web->>API: POST login/poll
     API->>WC: poll_qrcode_status
     WC->>IL: get_qrcode_status
-    IL-->>WC: wait / need_verifycode / confirmed
+    IL-->>WC: wait / verify / confirmed
   end
-  Note over WC: confirmed 时落盘凭据并 bind_weixin_to_owner
+  Note over WC: confirmed：落盘凭据 · bind_weixin_to_owner
   WC->>WC: wake_inbound_supervisor
   U->>IL: 微信里先发一条任意消息
-  Note over WC: 入站带回 context_token 后 remember_context_token<br/>之后 ready_to_push 且顾问可回发
+  Note over WC: 入站带回 context_token<br/>ready_to_push · 顾问可回发
 ```
 
 **原理要点：**
@@ -280,43 +293,43 @@ def credentials_public(owner: str | None = None) -> dict[str, Any]:
 ## 3. 入站消息时序
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"13px","actorBkg":"#eef2ff","actorBorder":"#c7d2fe","noteBkgColor":"#f8fafc"}}}%%
 sequenceDiagram
   autonumber
-  participant IL as iLink getupdates
-  participant Sup as inbound supervisor
-  participant OwnLoop as owner inbound loop
-  participant H as handle_inbound_message
-  participant Media as weixin_media
+  participant IL as iLink
+  participant Sup as 入站监督器
+  participant OwnLoop as owner 循环
+  participant H as handle_inbound
+  participant Med as weixin_media
   participant Img as image_session
   participant Adv as weixin_advisor
-  participant Outer as run_outer_agent
-  participant IL2 as iLink sendmessage
+  participant Out as outer_agent
+  participant Send as sendmessage
 
-  Note over Sup: API lifespan 启动 start_inbound_supervisor<br/>对账 list_connected_owners()
-  OwnLoop->>IL: getupdates(buf) 长轮询约35s
-  IL-->>OwnLoop: msgs + 新 buf
+  Note over Sup: lifespan 启动 · 对账 connected owners
+  OwnLoop->>IL: getupdates（约 35s）
+  IL-->>OwnLoop: msgs + buf
   OwnLoop->>OwnLoop: persist_updates_buf
-  OwnLoop->>H: 每条 USER 消息
+  OwnLoop->>H: USER 消息
 
-  H->>H: lookup_owner_by_weixin(from_user)
+  H->>H: lookup_owner_by_weixin
   alt 未绑定
-    H->>IL2: UNBOUND_TEXT
+    H->>Send: UNBOUND_TEXT
   else 已绑定
     opt 含图片
-      H->>Media: download_and_decrypt_image_item
-      Media-->>H: 明文 bytes
-      H->>Img: put_image(session)
+      H->>Med: download_and_decrypt
+      Med-->>H: 明文字节
+      H->>Img: put_image
     end
-    H->>IL2: 处理中提示(同步发出, 不阻塞后续轮询)
-    H->>H: check_rate_limit / owner_advisor_lock
-    Note over H: daemon 线程 _advise_and_reply
-    H->>Adv: run_weixin_advisor(text, image_session_id)
-    Adv->>Outer: profile=interactive + history + pending
-    Outer-->>Adv: action/reply/facts.lookups
-    Adv->>Adv: 快路径 _weixin_fast_answer
-    Adv->>Adv: 落盘 messages.ndjson / pending
+    H->>Send: PROCESSING_TEXT
+    H->>H: rate_limit · advisor_lock
+    Note over H: daemon _advise_and_reply
+    H->>Adv: run_weixin_advisor
+    Adv->>Out: interactive + history + pending
+    Out-->>Adv: action / lookups
+    Adv->>Adv: 快路径短答 · 落盘
     Adv-->>H: assistant_text
-    H->>IL2: send_chunked_weixin_text(700字/片)
+    H->>Send: chunked 700 字/片
     H->>Img: destroy_session
   end
 ```
@@ -529,41 +542,51 @@ def _owner_inbound_loop(owner: str, stop_ev: threading.Event) -> None:
 ## 4. 会话 history、pending、截图识图 / 持仓更新
 
 ```mermaid
+%%{init: {"theme":"base","themeVariables":{"fontSize":"14px","primaryColor":"#eef2ff","primaryBorderColor":"#c7d2fe","secondaryColor":"#f8fafc","tertiaryColor":"#ecfdf5"}}}%%
 flowchart TB
-  subgraph inbound["入站"]
-    T[文本] --> Q[query]
-    P[图片 item] --> AES["weixin_media\nAES-128-ECB"]
-    AES --> IS["image_session\ntmp"]
+  subgraph IN["① 入站素材"]
+    direction LR
+    T[文本 query]
+    P[图片 item]
+    P --> AES["weixin_media<br/>AES-128-ECB"]
+    AES --> IS["image_session<br/>临时目录"]
   end
 
-  subgraph advisor["weixin_advisor"]
-    CID["conversation_id = wx-owner"]
-    HIST["load_recent_history\nmessages.ndjson 近 N 轮"]
-    PEND["get_pending_portfolio_update\nmeta.json"]
+  subgraph AD["② weixin_advisor 装配"]
+    direction TB
+    CID["conversation_id<br/>wx-owner"]
+    HIST["load_recent_history<br/>messages.ndjson"]
+    PEND["get_pending_portfolio_update<br/>meta.json"]
     CID --> HIST
     CID --> PEND
   end
 
-  subgraph outer["run_outer_agent"]
-    AUTO["有图 -> 自动 image_recognize"]
-    TOOLS["工具循环 ≤5 轮\nimage_recognize / update_portfolio / undo_portfolio"]
-    OUT["JSON: reply | handoff"]
-    AUTO --> TOOLS --> OUT
+  subgraph OG["③ run_outer_agent"]
+    direction TB
+    AUTO["有图 → 自动 image_recognize"]
+    TOOL["工具循环 ≤5 轮<br/>update · undo · recognize"]
+    PACK["JSON：reply · handoff"]
+    AUTO --> TOOL --> PACK
   end
 
-  subgraph after["顾问后处理"]
-    CONF["确认语 + 仍有 pending\n且未写入 -> 确定性 apply"]
-    SYNC["写入成功 clear pending\n否则从 lookups 刷新 pending"]
-    FAST["_weixin_fast_answer\nholdings_list / flash / tool_*"]
-    SAVE["persist_turn -> ndjson"]
+  subgraph POST["④ 顾问后处理"]
+    direction TB
+    CONF["确认语 + pending 补刀 apply"]
+    SYNC["写入成功清 pending<br/>否则从 lookups 刷新"]
+    FAST["_weixin_fast_answer"]
+    SAVE["persist_turn → ndjson"]
+    CONF --> SYNC --> FAST --> SAVE
   end
 
-  Q --> advisor
-  IS --> advisor
-  HIST --> outer
-  PEND --> outer
+  T --> AD
+  IS --> AD
+  HIST --> OG
+  PEND --> OG
   IS --> AUTO
-  OUT --> CONF --> SYNC --> FAST --> SAVE
+  PACK --> POST
+
+  classDef step fill:#eef2ff,stroke:#c7d2fe,color:#0f172a
+  class CID,HIST,PEND,AUTO,TOOL step
 ```
 
 ### 4.1 AES 图片解密（关键代码）
@@ -754,38 +777,48 @@ def send_chunked_weixin_text(
 ## 5. 出站推送与定时路径
 
 ```mermaid
-flowchart LR
-  subgraph triggers["触发源"]
-    D["daily_job.run_daily\n交易日收盘复盘"]
-    W["intraday_watch\n交易时段规则/复判"]
-    T["/api/notify/test\n手动测试"]
+%%{init: {"theme":"base","themeVariables":{"fontSize":"14px","primaryColor":"#eef2ff","primaryBorderColor":"#c7d2fe","secondaryColor":"#f8fafc","tertiaryColor":"#ecfdf5"}}}%%
+flowchart TB
+  subgraph TRG["触发源"]
+    direction LR
+    D["daily_job<br/>收盘复盘"]
+    W["intraday_watch<br/>盘中规则"]
+    T["/api/notify/test"]
     R["入站顾问回复"]
   end
 
-  subgraph gate["出站门闩"]
-    C["credentials: bot_token + user_id"]
-    X["context_token 已记住"]
+  subgraph DD["同日去重"]
+    DED[("wechat_push_dedupe<br/>as_of:code:action")]
+  end
+
+  subgraph GATE["出站门闩（告警）"]
+    direction LR
+    C["bot_token + user_id"]
+    X["context_token"]
     G["非 guest"]
-    DD["wechat_push_dedupe.json\nas_of:code:action"]
   end
 
-  subgraph send["发送"]
-    NC["notify.WeChatChannel\nprovider=openclaw-weixin"]
-    SA["weixin_clawbot.send_alert_text"]
-    SM["send_text_message\n≤3500 字"]
-    CH["send_chunked_weixin_text\n顾问专用 700字/片"]
+  subgraph SND["发送链"]
+    direction TB
+    NC["notify.WeChatChannel<br/>provider=openclaw-weixin"]
+    ALT["send_alert_text<br/>单条 ≤3500"]
+    CHK["send_chunked_weixin_text<br/>700 字/片"]
+    SM["send_text_message → iLink"]
   end
 
-  D -->|"push_sell_upgrades\n仅卖出/减仓新出现或升级"| NC
-  W -->|"_push 卖出侧"| NC
+  D --> DED --> NC
+  W --> DED
+  W --> NC
   T --> NC
-  NC --> SA --> SM
-  R --> CH --> SM
-  C --> SA
-  X --> SA
-  G --> NC
-  DD --> D
-  DD --> W
+  R --> CHK
+  NC --> C
+  NC --> X
+  NC --> G
+  NC --> ALT --> SM
+  CHK --> SM
+
+  classDef warn fill:#fffbeb,stroke:#fcd34d,color:#92400e
+  class DED warn
 ```
 
 ### 5.1 关键代码：告警出站 `send_alert_text` / `WeChatChannel`
@@ -985,7 +1018,7 @@ def _push(item: dict[str, Any], *, notify: bool) -> dict[str, Any]:
 
 | # | 图 | 本节 |
 |---|----|------|
-| 1 | C4 总体组件 / 容器图 | §1 |
+| 1 | 总体架构组件图（分层 flowchart） | §1 |
 | 2 | 扫码绑定时序 | §2 |
 | 3 | 入站消息时序 | §3 |
 | 4 | 识图 / pending / outer 数据流 | §4 |
@@ -1007,4 +1040,4 @@ def _push(item: dict[str, Any], *, notify: bool) -> dict[str, Any]:
 | §5.3 | 盯盘 `_push` |
 | §5.4 | 顾问分片 vs 告警截断对照表 |
 
-**渲染校验：** 五图均经 `@mermaid-js/mermaid-cli` 12.2.0（`mmdc`）导出 SVG 成功。图中禁止 `~`（易触发 sequence 解析错误）。分片常量对照 main：`weixin_advisor._CHUNK = 700`，`GETUPDATES_TIMEOUT_S = 35.0`，告警截断 `[:3500]`。
+**渲染校验：** 五图均经 `@mermaid-js/mermaid-cli` 12.2.0（`mmdc`）导出 SVG 成功；配色与站点 CSS 变量对齐（`theme: base`）。图中禁止 `~`（易触发 sequence 解析错误）；sequence 参与者勿用 `Loop` 作别名（与 `loop` 关键字冲突）。分片常量对照 main：`weixin_advisor._CHUNK = 700`，`GETUPDATES_TIMEOUT_S = 35.0`，告警截断 `[:3500]`。
