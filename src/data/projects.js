@@ -18,6 +18,18 @@ const projectList = [
     featured: true
   },
   {
+    name: "LuckyCat · 招财猫",
+    tagline: "用多 Agent 做 A 股与 ETF 持仓复盘",
+    description: "用 LangGraph 汇总持仓研究信号。默认使用模拟台账，不自动实盘下单。",
+    language: "Python",
+    languageColor: "#3572A5",
+    repo: "https://github.com/BiuBiuHu/LuckyCat",
+    homepage: "",
+    tags: ["LangGraph", "持仓复盘", "模拟台账"],
+    status: "active",
+    featured: true
+  },
+  {
     name: "Anpai.Life",
     tagline: "AI 驱动的跨端任务管理",
     description:
@@ -85,18 +97,6 @@ const projectList = [
     tags: ["AI", "Gateway", "LLM"],
     status: "active",
     featured: true
-  },
-  {
-    name: "LuckyCat · 招财猫",
-    tagline: "用多 Agent 做 A 股与 ETF 持仓复盘",
-    description: "用 LangGraph 汇总持仓研究信号。默认使用模拟台账，不自动实盘下单。",
-    language: "Python",
-    languageColor: "#3572A5",
-    repo: "https://github.com/BiuBiuHu/LuckyCat",
-    homepage: "",
-    tags: ["LangGraph", "持仓复盘", "模拟台账"],
-    status: "active",
-    featured: false
   },
   {
     name: "Blog Writing",
