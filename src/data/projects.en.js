@@ -18,6 +18,18 @@ const projectList = [
     featured: true
   },
   {
+    name: "LuckyCat · 招财猫",
+    tagline: "Multi-agent portfolio review for China A-shares and ETFs",
+    description: "LuckyCat uses LangGraph to assemble research signals. It defaults to a paper ledger and does not place live orders automatically.",
+    language: "Python",
+    languageColor: "#3572A5",
+    repo: "https://github.com/BiuBiuHu/LuckyCat",
+    homepage: "",
+    tags: ["LangGraph", "Portfolio Review", "Paper Ledger"],
+    status: "active",
+    featured: true
+  },
+  {
     name: "Anpai.Life",
     tagline: "AI-powered cross-platform task management",
     description:
@@ -85,18 +97,6 @@ const projectList = [
     tags: ["AI", "Gateway", "LLM"],
     status: "active",
     featured: true
-  },
-  {
-    name: "LuckyCat · 招财猫",
-    tagline: "Multi-agent portfolio review for China A-shares and ETFs",
-    description: "LuckyCat uses LangGraph to assemble research signals. It defaults to a paper ledger and does not place live orders automatically.",
-    language: "Python",
-    languageColor: "#3572A5",
-    repo: "https://github.com/BiuBiuHu/LuckyCat",
-    homepage: "",
-    tags: ["LangGraph", "Portfolio Review", "Paper Ledger"],
-    status: "active",
-    featured: false
   },
   {
     name: "Blog Writing",
