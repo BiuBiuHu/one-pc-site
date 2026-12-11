@@ -5,6 +5,20 @@ import { OPC_SKILLS_SITE } from "./product-hubs";
 // stars is a last-resort fallback when the build-time GitHub fetch misses
 const projectList = [
   {
+    name: "Anpai.Life",
+    tagline: "AI-powered cross-platform task management",
+    description:
+      "A task + calendar + AI planning productivity app with PC/mobile sync, natural-language task creation, and smart scheduling.",
+    language: "TypeScript",
+    languageColor: "#3178c6",
+    repo: "",
+    homepage: "https://www.anpai.life/",
+    webApp: "https://web.anpai.life/",
+    tags: ["Productivity", "Cross-platform", "AI"],
+    status: "active",
+    featured: true
+  },
+  {
     name: "Mako",
     tagline: "AI coding assistant for the terminal",
     description:
@@ -26,20 +40,6 @@ const projectList = [
     repo: "https://github.com/BiuBiuHu/LuckyCat",
     homepage: "https://luckycat.peak-lake.com/",
     tags: ["LangGraph", "Portfolio Review", "Paper Ledger"],
-    status: "active",
-    featured: true
-  },
-  {
-    name: "Anpai.Life",
-    tagline: "AI-powered cross-platform task management",
-    description:
-      "A task + calendar + AI planning productivity app with PC/mobile sync, natural-language task creation, and smart scheduling.",
-    language: "TypeScript",
-    languageColor: "#3178c6",
-    repo: "",
-    homepage: "https://www.anpai.life/",
-    webApp: "https://web.anpai.life/",
-    tags: ["Productivity", "Cross-platform", "AI"],
     status: "active",
     featured: true
   },

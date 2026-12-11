@@ -5,6 +5,20 @@ import { OPC_SKILLS_SITE } from "./product-hubs";
 // stars 是构建期拉不到 GitHub 时的占位；有 repo 的项目会在构建时写入真实 stargazers_count
 const projectList = [
   {
+    name: "Anpai.Life",
+    tagline: "AI 驱动的跨端任务管理",
+    description:
+      "任务 + 日历 + AI 规划的效率应用，PC 与客户端同步，支持自然语言建任务和智能排期。",
+    language: "TypeScript",
+    languageColor: "#3178c6",
+    repo: "",
+    homepage: "https://www.anpai.life/",
+    webApp: "https://web.anpai.life/",
+    tags: ["效率", "跨端", "AI"],
+    status: "active",
+    featured: true
+  },
+  {
     name: "Mako",
     tagline: "终端里的 AI 编码助手",
     description:
@@ -26,20 +40,6 @@ const projectList = [
     repo: "https://github.com/BiuBiuHu/LuckyCat",
     homepage: "https://luckycat.peak-lake.com/",
     tags: ["LangGraph", "持仓复盘", "模拟台账"],
-    status: "active",
-    featured: true
-  },
-  {
-    name: "Anpai.Life",
-    tagline: "AI 驱动的跨端任务管理",
-    description:
-      "任务 + 日历 + AI 规划的效率应用，PC 与客户端同步，支持自然语言建任务和智能排期。",
-    language: "TypeScript",
-    languageColor: "#3178c6",
-    repo: "",
-    homepage: "https://www.anpai.life/",
-    webApp: "https://web.anpai.life/",
-    tags: ["效率", "跨端", "AI"],
     status: "active",
     featured: true
   },
