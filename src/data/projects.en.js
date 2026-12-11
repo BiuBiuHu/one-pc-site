@@ -5,6 +5,19 @@ import { OPC_SKILLS_SITE } from "./product-hubs";
 // stars is a last-resort fallback when the build-time GitHub fetch misses
 const projectList = [
   {
+    name: "Mako",
+    tagline: "AI coding assistant for the terminal",
+    description:
+      "Read code, edit files, run tests, and resume previous sessions. The current release runs on Apple silicon Macs without a Rust installation.",
+    language: "Rust",
+    languageColor: "#dea584",
+    repo: "https://github.com/BiuBiuHu/mako",
+    homepage: "https://biubiuhu.github.io/mako/",
+    tags: ["Rust", "Terminal", "Coding Agent"],
+    status: "active",
+    featured: true
+  },
+  {
     name: "Anpai.Life",
     tagline: "AI-powered cross-platform task management",
     description:
@@ -72,6 +85,19 @@ const projectList = [
     tags: ["AI", "Gateway", "LLM"],
     status: "active",
     featured: true
+  },
+  {
+    name: "Blog Writing",
+    tagline: "Bilingual technical writing from firsthand work",
+    description:
+      "A Codex skill that turns code and release notes into Chinese and English posts, with explanatory diagrams and publication checks.",
+    language: "Shell",
+    languageColor: "#89e051",
+    repo: "https://github.com/BiuBiuHu/blog-writing",
+    homepage: "",
+    tags: ["Skill", "Writing", "Bilingual"],
+    status: "active",
+    featured: false
   }
 ];
 

@@ -5,6 +5,19 @@ import { OPC_SKILLS_SITE } from "./product-hubs";
 // stars 是构建期拉不到 GitHub 时的占位；有 repo 的项目会在构建时写入真实 stargazers_count
 const projectList = [
   {
+    name: "Mako",
+    tagline: "终端里的 AI 编码助手",
+    description:
+      "读代码、改文件、跑测试，也能恢复上次会话。当前发行版支持 Apple 芯片 Mac，无需安装 Rust。",
+    language: "Rust",
+    languageColor: "#dea584",
+    repo: "https://github.com/BiuBiuHu/mako",
+    homepage: "https://biubiuhu.github.io/mako/",
+    tags: ["Rust", "终端", "编程 Agent"],
+    status: "active",
+    featured: true
+  },
+  {
     name: "Anpai.Life",
     tagline: "AI 驱动的跨端任务管理",
     description:
@@ -72,6 +85,19 @@ const projectList = [
     tags: ["AI", "Gateway", "LLM"],
     status: "active",
     featured: true
+  },
+  {
+    name: "Blog Writing",
+    tagline: "从真实工程实践写成中英博客",
+    description:
+      "用代码、经历和发布记录核对事实，整理中英稿件、解释图和发布验收。",
+    language: "Shell",
+    languageColor: "#89e051",
+    repo: "https://github.com/BiuBiuHu/blog-writing",
+    homepage: "",
+    tags: ["Skill", "写作", "双语"],
+    status: "active",
+    featured: false
   }
 ];
 
