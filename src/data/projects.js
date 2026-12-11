@@ -55,7 +55,7 @@ const projectList = [
     store: "https://chromewebstore.google.com/detail/smart-tab-pilot/acnhnhllaloccmnmdjcgmkmpbkpdegfd",
     tags: ["Chrome", "效率", "AI"],
     status: "active",
-    featured: true
+    featured: false
   },
   {
     name: "OpenBot",
