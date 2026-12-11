@@ -87,6 +87,18 @@ const projectList = [
     featured: true
   },
   {
+    name: "LuckyCat · 招财猫",
+    tagline: "Multi-agent portfolio review for China A-shares and ETFs",
+    description: "LuckyCat uses LangGraph to assemble research signals. It defaults to a paper ledger and does not place live orders automatically.",
+    language: "Python",
+    languageColor: "#3572A5",
+    repo: "https://github.com/BiuBiuHu/LuckyCat",
+    homepage: "",
+    tags: ["LangGraph", "Portfolio Review", "Paper Ledger"],
+    status: "active",
+    featured: false
+  },
+  {
     name: "Blog Writing",
     tagline: "Bilingual technical writing from firsthand work",
     description:
