@@ -24,7 +24,7 @@ const projectList = [
     language: "Python",
     languageColor: "#3572A5",
     repo: "https://github.com/BiuBiuHu/LuckyCat",
-    homepage: "",
+    homepage: "https://luckycat.peak-lake.com/",
     tags: ["LangGraph", "Portfolio Review", "Paper Ledger"],
     status: "active",
     featured: true
